@@ -1,26 +1,32 @@
 # RobotixCAL-PlanetX
 
-Fork de [pxt-PlanetX](https://github.com/elecfreaks/pxt-PlanetX) v1.6.3 d'ELECFREAKS,
-avec une traduction française complétée (les 9 clés IoT manquantes ajoutées + fichier
-jsdoc FR pour les info-bulles).
+Extension MakeCode pour micro:bit, conçue pour l'enseignement de la robotique, avec tous
+les blocs traduits en français :
 
-Inclut aussi les blocs de la carte moteurs **Nezha V2** (catégorie « Nezha V2 »),
-repris de [pxt-nezha2](https://github.com/elecfreaks/pxt-nezha2) v1.2.6 et traduits en français :
+- **PlanetX** : capteurs et modules de la série PlanetX d'ELECFREAKS (fork de
+  [pxt-PlanetX](https://github.com/elecfreaks/pxt-PlanetX) v1.6.3, traduction française
+  complétée et info-bulles en français).
+- **Nezha V2** : carte moteurs Nezha V2 (catégorie « Nezha V2 »), reprise de
+  [pxt-nezha2](https://github.com/elecfreaks/pxt-nezha2) v1.2.6 :
+  - **Moteurs** : faire tourner un moteur (tours, degrés, secondes), amener à un angle,
+    démarrer / arrêter, lire l'angle et la vitesse, remise à zéro.
+  - **Déplacement du robot** : choix des moteurs gauche/droite, avancer/reculer,
+    avancer d'une distance (cm/pouces), pivoter d'un angle, réglage des roues.
 
-- **Moteurs** : faire tourner un moteur (tours, degrés, secondes), amener à un angle,
-  démarrer / arrêter, lire l'angle et la vitesse, remise à zéro.
-- **Déplacement du robot** : choix des moteurs gauche/droite, avancer/reculer,
-  avancer d'une distance (cm/pouces), pivoter d'un angle, réglage des roues.
+## Installation dans MakeCode
+
+1. Ouvrir un projet sur https://makecode.microbit.org
+2. **Extensions** (dans la liste des blocs)
+3. Coller l'adresse : `https://github.com/Garrylou/RobotixCAL-PlanetX`
+4. Mettre l'éditeur en français (engrenage → Langue → Français)
 
 > Ne pas ajouter en même temps l'extension officielle `pxt-nezha2` dans un projet :
 > les deux définissent les mêmes blocs `nezhaV2`.
 
-Utilisé comme dépendance par l'extension [RobotixCAL](https://github.com/garrylou/RobotixCAL).
-
 ## Crédits
 
-- Extension originale : [ELECFREAKS Co.,Ltd.](https://github.com/elecfreaks/pxt-PlanetX)
-- Blocs Nezha V2 : [ELECFREAKS Co.,Ltd.](https://github.com/elecfreaks/pxt-nezha2) (MIT)
-- Traduction FR complétée : RobotixCAL
+- Extensions originales : [ELECFREAKS Co.,Ltd.](https://github.com/elecfreaks)
+  ([pxt-PlanetX](https://github.com/elecfreaks/pxt-PlanetX),
+  [pxt-nezha2](https://github.com/elecfreaks/pxt-nezha2))
+- Traduction française : RobotixCAL
 - Licence : MIT
-
