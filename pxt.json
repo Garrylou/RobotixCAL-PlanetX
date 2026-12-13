@@ -1,7 +1,7 @@
 {
     "name": "pxt-PlanetX",
-    "version": "1.6.3",
-    "description": "The micro:bit new sensor series PlanetX(行星X) with RJ11 connection port by ELECFREAKS Co.ltd",
+    "version": "1.7.0",
+    "description": "PlanetX + Nezha V2 en français – RobotixCAL (capteurs PlanetX et moteurs Nezha V2 d'ELECFREAKS)",
     "dependencies": {
         "core": "*",
         "microphone": "*",
