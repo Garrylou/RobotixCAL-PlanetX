@@ -12,6 +12,11 @@ les blocs traduits en français :
     démarrer / arrêter, lire l'angle et la vitesse, remise à zéro.
   - **Déplacement du robot** : choix des moteurs gauche/droite, avancer/reculer,
     avancer d'une distance (cm/pouces), pivoter d'un angle, réglage des roues.
+  - **Asservissement en ligne droite** (ajout RobotixCAL) : les blocs « avancer » comparent
+    les encodeurs des deux roues et ralentissent celle qui est en avance, pour que le robot
+    roule droit même si les moteurs ne sont pas identiques. Actif par défaut ; le bloc
+    « asservissement en ligne droite activé / désactivé » redonne le comportement d'origine,
+    et « définir le gain de ligne droite » (sous « plus… ») règle la force de la correction.
 
 ## Installation dans MakeCode
 

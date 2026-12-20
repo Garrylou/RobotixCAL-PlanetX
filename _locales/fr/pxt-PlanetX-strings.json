@@ -299,5 +299,7 @@
     "nezhaV2.comboStart|block": "démarrer roue gauche à %speed_l \\% roue droite à %speed_r \\%",
     "nezhaV2.comboRotate|block": "pivoter de %angle degrés à %speed \\%",
     "nezhaV2.setComboRotateCalibration|block": "définir le facteur de calibration de rotation à %factor",
+    "nezhaV2.setStraightControl|block": "asservissement en ligne droite %on",
+    "nezhaV2.setStraightGain|block": "définir le gain de ligne droite à %gain",
     "nezhaV2.readVersion|block": "numéro de version"
 }

@@ -99,7 +99,7 @@
   "nezhaV2.setComboMotor": "Choisir les moteurs qui entraînent la roue gauche et la roue droite.",
   "nezhaV2.setComboMotor|param|motor_l": "moteur de la roue gauche, ex : M1",
   "nezhaV2.setComboMotor|param|motor_r": "moteur de la roue droite, ex : M2",
-  "nezhaV2.comboRun": "Faire avancer ou reculer le robot en continu.",
+  "nezhaV2.comboRun": "Faire avancer ou reculer le robot en continu. Avec l'asservissement en ligne droite activé, les deux roues restent synchronisées jusqu'à ce qu'un autre bloc moteur soit utilisé.",
   "nezhaV2.comboRun|param|speed": "vitesse en pourcentage, ex : 50",
   "nezhaV2.comboRun|param|direction": "vers l'avant ou vers l'arrière",
   "nezhaV2.comboStop": "Arrêter les deux moteurs des roues.",
@@ -107,7 +107,7 @@
   "nezhaV2.setWheelBase": "Distance entre les deux roues, utilisée pour calculer les rotations du robot.",
   "nezhaV2.setWheelBase|param|value": "distance entre les roues, ex : 10",
   "nezhaV2.setWheelBase|param|unit": "cm ou pouces",
-  "nezhaV2.comboMove": "Faire avancer ou reculer le robot d'une distance, d'un angle, d'un nombre de tours ou pendant un temps donné.",
+  "nezhaV2.comboMove": "Faire avancer ou reculer le robot d'une distance, d'un angle, d'un nombre de tours ou pendant un temps donné. Avec l'asservissement en ligne droite activé, les deux roues restent synchronisées.",
   "nezhaV2.comboMove|param|speed": "vitesse en pourcentage, ex : 50",
   "nezhaV2.comboMove|param|direction": "vers l'avant ou vers l'arrière",
   "nezhaV2.comboMove|param|value": "quantité de mouvement, ex : 10",
@@ -120,6 +120,10 @@
   "nezhaV2.comboRotate|param|speed": "vitesse en pourcentage, ex : 50",
   "nezhaV2.setComboRotateCalibration": "Facteur de correction des rotations du robot (1 = aucune correction).",
   "nezhaV2.setComboRotateCalibration|param|factor": "facteur de correction, ex : 1",
+  "nezhaV2.setStraightControl": "Activer ou désactiver l'asservissement en ligne droite. Quand il est actif, les blocs « avancer » comparent les encodeurs des deux roues et ralentissent la roue en avance.",
+  "nezhaV2.setStraightControl|param|on": "vrai pour garder les deux roues synchronisées",
+  "nezhaV2.setStraightGain": "Force de la correction en ligne droite (1 = normale). L'augmenter si le robot dévie encore, la diminuer si le robot zigzague.",
+  "nezhaV2.setStraightGain|param|gain": "force de la correction, ex : 1",
   "nezhaV2.readVersion": "Version du micrologiciel de la carte Nezha V2.",
   "nezhaV2": "Blocs moteurs pour la carte Nezha V2 d'ELECFREAKS"
 }

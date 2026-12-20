@@ -280,6 +280,8 @@
   "nezhaV2.reset|block": "set servo %motor to zero",
   "nezhaV2.setComboMotor|block": "set the running motor to left wheel %motor_l right wheel %motor_r",
   "nezhaV2.setComboRotateCalibration|block": "set combo rotate calibration factor to %factor",
+  "nezhaV2.setStraightControl|block": "straight-line control %on",
+  "nezhaV2.setStraightGain|block": "set straight-line control gain to %gain",
   "nezhaV2.setWheelBase|block": "set wheelbase (distance between wheels) to %value %unit",
   "nezhaV2.setWheelPerimeter|block": "Set the wheel circumference to %value %unit",
   "nezhaV2.start|block": "set the speed of %motor to %speed \\% and start the motor",

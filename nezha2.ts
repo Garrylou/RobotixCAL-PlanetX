@@ -89,6 +89,114 @@ namespace nezhaV2 {
     let wheelBaseDistance = 0
     let comboRotateCalibrationFactor = 1.0
 
+    // --- Asservissement en ligne droite (ajout RobotixCAL) ---
+    // Les deux roues sont comparées par leurs encodeurs et la roue en avance est ralentie.
+    const STRAIGHT_KP = 1.5          // % de vitesse retiré par degré d'écart entre les roues
+    const STRAIGHT_KI = 1.5          // % de vitesse retiré par degré-seconde d'écart accumulé
+    const STRAIGHT_I_MAX = 20        // limite du terme intégral (degrés-secondes)
+    const STRAIGHT_MIN_SPEED = 15    // vitesse de départ et d'approche finale (%)
+    const STRAIGHT_RAMP = 4          // accélération : % ajouté à chaque tour de boucle
+    const STRAIGHT_DECEL = 0.25      // freinage : % de vitesse par degré restant
+    const STRAIGHT_STALL_MS = 2000   // arrêt de sécurité si le robot n'avance plus
+    const STRAIGHT_PERIOD_MS = 15    // pause entre deux corrections
+    let straightEnabled = true
+    let straightGain = 1
+    // Numéro du mouvement asservi en cours ; tout autre bloc moteur l'augmente,
+    // ce qui met fin à la boucle de correction.
+    let straightRunId = 0
+
+    function cancelStraight(): void {
+        straightRunId += 1
+    }
+
+    function straightUsable(): boolean {
+        return straightEnabled && motorLeftGlobal != 0 && motorRightGlobal != 0
+            && motorLeftGlobal != motorRightGlobal
+    }
+
+    function straightLoop(myId: number, speed: number, direction: VerticallDirection, targetDeg: number, timeMs: number): void {
+        const motorL = motorLeftGlobal
+        const motorR = motorRightGlobal
+        // Même convention que comboRun : la roue gauche est montée en miroir.
+        const dirL = direction == VerticallDirection.Up ? MovementDirection.CCW : MovementDirection.CW
+        const dirR = direction == VerticallDirection.Up ? MovementDirection.CW : MovementDirection.CCW
+        if (speed > 100) {
+            speed = 100
+        }
+        const startL = readAngle(motorL)
+        const startR = readAngle(motorR)
+        const t0 = input.runningTime()
+        let last = t0
+        let integral = 0
+        let ramp = STRAIGHT_MIN_SPEED
+        let restL = 0
+        let restR = 0
+        let sentL = -1
+        let sentR = -1
+        let bestProgress = 0
+        let progressTime = t0
+
+        while (myId == straightRunId) {
+            // Chemin parcouru par chaque roue depuis le départ, en degrés.
+            const dL = Math.abs(readAngle(motorL) - startL) * 0.1
+            const dR = Math.abs(readAngle(motorR) - startR) * 0.1
+            const now = input.runningTime()
+            const dt = (now - last) / 1000
+            last = now
+            const progress = (dL + dR) / 2
+
+            if (targetDeg > 0 && progress >= targetDeg) {
+                break
+            }
+            if (timeMs > 0 && now - t0 >= timeMs) {
+                break
+            }
+            if (progress > bestProgress + 1) {
+                bestProgress = progress
+                progressTime = now
+            } else if (now - progressTime > STRAIGHT_STALL_MS) {
+                break   // robot bloqué ou encodeur muet
+            }
+
+            // Vitesse visée : départ progressif, puis freinage avant la cible.
+            let v = Math.min(speed, ramp)
+            ramp += STRAIGHT_RAMP
+            if (targetDeg > 0) {
+                v = Math.min(v, STRAIGHT_MIN_SPEED + (targetDeg - progress) * STRAIGHT_DECEL)
+            }
+
+            // Correcteur PI sur l'écart entre les roues (positif : la gauche est en avance).
+            const err = dL - dR
+            integral = Math.max(-STRAIGHT_I_MAX, Math.min(STRAIGHT_I_MAX, integral + err * dt))
+            let correction = straightGain * (STRAIGHT_KP * err + STRAIGHT_KI * integral)
+            correction = Math.max(-v, Math.min(v, correction))
+
+            // On ralentit seulement la roue en avance. Le reste de l'arrondi est reporté
+            // au tour suivant, car la carte n'accepte que des vitesses entières.
+            const wantL = v - Math.max(correction, 0) + restL
+            const wantR = v + Math.min(correction, 0) + restR
+            const cmdL = Math.max(0, Math.min(100, Math.round(wantL)))
+            const cmdR = Math.max(0, Math.min(100, Math.round(wantR)))
+            restL = wantL - cmdL
+            restR = wantR - cmdR
+            if (cmdL != sentL) {
+                __start(motorL, dirL, cmdL)
+                sentL = cmdL
+            }
+            if (cmdR != sentR) {
+                __start(motorR, dirR, cmdR)
+                sentR = cmdR
+            }
+            basic.pause(STRAIGHT_PERIOD_MS)
+        }
+
+        // Si un autre bloc a pris la main entre-temps, on ne touche plus aux moteurs.
+        if (myId == straightRunId) {
+            __stop(motorL)
+            __stop(motorR)
+        }
+    }
+
     export function delayMs(ms: number): void {
         let time = input.runningTime() + ms
         while (time >= input.runningTime()) {
@@ -130,6 +238,7 @@ namespace nezhaV2 {
             // 速度和运行值不能小于等于0
             return;
         }
+        cancelStraight();
         setServoSpeed(speed);
         __move(motor, direction, value, mode);
         if (isDelay) {
@@ -165,6 +274,7 @@ namespace nezhaV2 {
     //% angle.min=0  angle.max=359
     //% inlineInputMode=inline
     export function moveToAbsAngle(motor: MotorPostion, turnMode: ServoMotionMode, angle: number, isDelay: DelayMode = DelayMode.AutoDelayStatus): void {
+        cancelStraight();
         while (angle < 0) {
             angle += 360
         }
@@ -193,6 +303,11 @@ namespace nezhaV2 {
     //% weight=404
     //% block="set %motor shutting down the motor"
     export function stop(motor: MotorPostion): void {
+        cancelStraight();
+        __stop(motor);
+    }
+
+    export function __stop(motor: MotorPostion): void {
         let buf = pins.createBuffer(8)
         buf[0] = 0xFF;
         buf[1] = 0xF9;
@@ -233,6 +348,7 @@ namespace nezhaV2 {
         }else if (speed > 100) {
             speed = 100
         }
+        cancelStraight();
         let direction = speed > 0 ? MovementDirection.CW : MovementDirection.CCW
         __start(motor, direction, Math.abs(speed))
     }
@@ -313,6 +429,7 @@ namespace nezhaV2 {
     //% weight=399
     //%block="set servo %motor to zero"
     export function reset(motor: MotorPostion): void {
+        cancelStraight();
         let buf = pins.createBuffer(8)
         buf[0] = 0xFF;
         buf[1] = 0xF9;
@@ -369,7 +486,7 @@ namespace nezhaV2 {
     }
 
     /**
-     * Move the robot forward or backward continuously.
+     * Move the robot forward or backward continuously. With straight-line control on, the two wheels are kept in step until another motor block is used.
      * @param speed speed in percent, eg: 50
      * @param direction forward or backward
      */
@@ -382,6 +499,14 @@ namespace nezhaV2 {
             speed = 0;
         } else if (speed > 100) {
             speed = 100;
+        }
+        cancelStraight();
+        if (speed > 0 && straightUsable()) {
+            const myId = straightRunId;
+            control.inBackground(function () {
+                straightLoop(myId, speed, direction, 0, 0);
+            })
+            return;
         }
         __start(motorLeftGlobal, direction % 2 + 1, speed);
         __start(motorRightGlobal, (direction + 1) % 2 + 1, speed);
@@ -436,7 +561,7 @@ namespace nezhaV2 {
     }
 
     /**
-     * Move the robot forward or backward by a distance, an angle, a number of turns or a time.
+     * Move the robot forward or backward by a distance, an angle, a number of turns or a time. With straight-line control on, the two wheels are kept in step.
      * @param speed speed in percent, eg: 50
      * @param direction forward or backward
      * @param value amount to move, eg: 10
@@ -451,7 +576,7 @@ namespace nezhaV2 {
         if(speed <= 0){
             return;
         }
-        setServoSpeed(speed)
+        cancelStraight();
         let mode;
         switch (uint) {
             case DistanceAndAngleUnit.Circle:
@@ -472,6 +597,23 @@ namespace nezhaV2 {
                 mode = SportsMode.Degree;
                 break;
         }
+        if (straightUsable()) {
+            let targetDeg = 0;
+            let timeMs = 0;
+            if (mode == SportsMode.Second) {
+                timeMs = value * 1000;
+            } else if (mode == SportsMode.Circle) {
+                targetDeg = value * 360;
+            } else {
+                targetDeg = value;
+            }
+            // Rien à faire pour une valeur nulle, négative ou sans circonférence de roue réglée.
+            if (targetDeg + timeMs > 0 && targetDeg < 10000000) {
+                straightLoop(straightRunId, speed, direction, targetDeg, timeMs);
+            }
+            return;
+        }
+        setServoSpeed(speed)
         if (direction == VerticallDirection.Up) {
             __move(motorLeftGlobal, MovementDirection.CCW, value, mode)
             __move(motorRightGlobal, MovementDirection.CW, value, mode)
@@ -511,6 +653,7 @@ namespace nezhaV2 {
             return;
         }
         
+        cancelStraight();
         let rotationDirection = angle > 0 ? MovementDirection.CW : MovementDirection.CCW;
         let absoluteAngle = Math.abs(angle);
         
@@ -543,6 +686,35 @@ namespace nezhaV2 {
             factor = 1.0;
         }
         comboRotateCalibrationFactor = factor;
+    }
+
+    /**
+     * Turn straight-line control on or off. When on, the forward/backward blocks compare the two wheel encoders and slow down the wheel that is ahead.
+     * @param on true to keep the wheels in step, eg: true
+     */
+    //% group="Application functions"
+    //% weight=399
+    //% block="straight-line control %on"
+    //% on.shadow="toggleOnOff" on.defl=true
+    export function setStraightControl(on: boolean): void {
+        cancelStraight();
+        straightEnabled = on;
+    }
+
+    /**
+     * Strength of the straight-line correction (1 = normal). Raise it if the robot still drifts, lower it if the robot wobbles.
+     * @param gain correction strength, eg: 1
+     */
+    //% group="Application functions"
+    //% weight=398
+    //% block="set straight-line control gain to %gain"
+    //% gain.min=0 gain.max=5
+    //% advanced=true
+    export function setStraightGain(gain: number): void {
+        if (gain < 0) {
+            gain = 0;
+        }
+        straightGain = gain;
     }
 
     /**
