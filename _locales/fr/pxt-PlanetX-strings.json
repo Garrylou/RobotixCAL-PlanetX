@@ -300,6 +300,9 @@
     "nezhaV2.comboRotate|block": "pivoter de %angle degrés à %speed \\%",
     "nezhaV2.setComboRotateCalibration|block": "définir le facteur de calibration de rotation à %factor",
     "nezhaV2.setStraightControl|block": "asservissement en ligne droite %on",
+    "nezhaV2.setStraightTrim|block": "corriger la trajectoire de %value \\% vers la %side",
+    "nezhaV2.TurnSide.Left|block": "gauche",
+    "nezhaV2.TurnSide.Right|block": "droite",
     "nezhaV2.setStraightGain|block": "définir le gain de ligne droite à %gain",
     "nezhaV2.readVersion|block": "numéro de version"
 }

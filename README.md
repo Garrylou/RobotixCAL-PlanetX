@@ -12,11 +12,14 @@ les blocs traduits en français :
     démarrer / arrêter, lire l'angle et la vitesse, remise à zéro.
   - **Déplacement du robot** : choix des moteurs gauche/droite, avancer/reculer,
     avancer d'une distance (cm/pouces), pivoter d'un angle, réglage des roues.
-  - **Asservissement en ligne droite** (ajout RobotixCAL) : les blocs « avancer » comparent
-    les encodeurs des deux roues et ralentissent celle qui est en avance, pour que le robot
-    roule droit même si les moteurs ne sont pas identiques. Actif par défaut ; le bloc
-    « asservissement en ligne droite activé / désactivé » redonne le comportement d'origine,
-    et « définir le gain de ligne droite » (sous « plus… ») règle la force de la correction.
+  - **Ligne droite** (ajouts RobotixCAL) :
+    - « corriger la trajectoire de … % vers la gauche / droite » : pour un robot qui dévie
+      d'un côté alors que ses roues tournent autant (cause mécanique). Se règle une fois par
+      robot, en commençant par 0,5 %.
+    - « asservissement en ligne droite activé / désactivé » : compare les encodeurs des deux
+      roues et ralentit celle qui est en avance. Désactivé par défaut, car la carte Nezha V2
+      synchronise déjà bien ses moteurs ; « définir le gain de ligne droite » (sous « plus… »)
+      règle la force de la correction.
 
 ## Installation dans MakeCode
 

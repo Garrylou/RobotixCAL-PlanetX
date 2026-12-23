@@ -67,6 +67,13 @@ namespace nezhaV2 {
         inch = 5
     }
     
+    export enum TurnSide {
+        //%block="left"
+        Left = 1,
+        //%block="right"
+        Right = 2
+    }
+
     export enum MotorPostion {
         //%block="M1"
         M1 = 1,
@@ -89,18 +96,23 @@ namespace nezhaV2 {
     let wheelBaseDistance = 0
     let comboRotateCalibrationFactor = 1.0
 
-    // --- Asservissement en ligne droite (ajout RobotixCAL) ---
+    // --- Asservissement en ligne droite et compensation de trajectoire (ajout RobotixCAL) ---
     // Les deux roues sont comparées par leurs encodeurs et la roue en avance est ralentie.
-    const STRAIGHT_KP = 1.5          // % de vitesse retiré par degré d'écart entre les roues
-    const STRAIGHT_KI = 1.5          // % de vitesse retiré par degré-seconde d'écart accumulé
-    const STRAIGHT_I_MAX = 20        // limite du terme intégral (degrés-secondes)
-    const STRAIGHT_MIN_SPEED = 15    // vitesse de départ et d'approche finale (%)
-    const STRAIGHT_RAMP = 4          // accélération : % ajouté à chaque tour de boucle
+    // Réglages volontairement doux : les moteurs Nezha V2 sont déjà bien synchronisés par
+    // la carte, et une correction trop vive ou trop fréquente fait zigzaguer le robot.
+    const STRAIGHT_KP = 0.3          // % de vitesse retiré par degré d'écart (au-delà de la zone morte)
+    const STRAIGHT_DEADBAND = 1.5    // écart toléré sans corriger (degrés)
+    const STRAIGHT_MAX_CORR = 10     // correction maximale (% de vitesse)
+    const STRAIGHT_HOLD_MS = 120     // durée minimale entre deux retouches de 1 % sur une roue
+    const STRAIGHT_MIN_SPEED = 15    // vitesse d'approche finale (%)
     const STRAIGHT_DECEL = 0.25      // freinage : % de vitesse par degré restant
     const STRAIGHT_STALL_MS = 2000   // arrêt de sécurité si le robot n'avance plus
-    const STRAIGHT_PERIOD_MS = 15    // pause entre deux corrections
-    let straightEnabled = true
+    const STRAIGHT_PERIOD_MS = 40    // pause entre deux mesures
+    let straightEnabled = false
     let straightGain = 1
+    // Compensation de trajectoire : > 0 fait tourner la roue droite un peu plus (corrige vers
+    // la gauche), < 0 la roue gauche un peu plus (corrige vers la droite). 0.01 = 1 %.
+    let straightTrim = 0
     // Numéro du mouvement asservi en cours ; tout autre bloc moteur l'augmente,
     // ce qui met fin à la boucle de correction.
     let straightRunId = 0
@@ -110,8 +122,8 @@ namespace nezhaV2 {
     }
 
     function straightUsable(): boolean {
-        return straightEnabled && motorLeftGlobal != 0 && motorRightGlobal != 0
-            && motorLeftGlobal != motorRightGlobal
+        return (straightEnabled || straightTrim != 0) && motorLeftGlobal != 0
+            && motorRightGlobal != 0 && motorLeftGlobal != motorRightGlobal
     }
 
     function straightLoop(myId: number, speed: number, direction: VerticallDirection, targetDeg: number, timeMs: number): void {
@@ -123,16 +135,16 @@ namespace nezhaV2 {
         if (speed > 100) {
             speed = 100
         }
+        // Rapport voulu entre les deux roues (1 et 1 sans compensation de trajectoire).
+        const ratioL = 1 + Math.max(straightTrim, 0)    // la gauche doit parcourir ratioL fois moins
+        const ratioR = 1 + Math.max(-straightTrim, 0)
         const startL = readAngle(motorL)
         const startR = readAngle(motorR)
         const t0 = input.runningTime()
-        let last = t0
-        let integral = 0
-        let ramp = STRAIGHT_MIN_SPEED
-        let restL = 0
-        let restR = 0
         let sentL = -1
         let sentR = -1
+        let changeL = 0
+        let changeR = 0
         let bestProgress = 0
         let progressTime = t0
 
@@ -141,8 +153,6 @@ namespace nezhaV2 {
             const dL = Math.abs(readAngle(motorL) - startL) * 0.1
             const dR = Math.abs(readAngle(motorR) - startR) * 0.1
             const now = input.runningTime()
-            const dt = (now - last) / 1000
-            last = now
             const progress = (dL + dR) / 2
 
             if (targetDeg > 0 && progress >= targetDeg) {
@@ -158,34 +168,38 @@ namespace nezhaV2 {
                 break   // robot bloqué ou encodeur muet
             }
 
-            // Vitesse visée : départ progressif, puis freinage avant la cible.
-            let v = Math.min(speed, ramp)
-            ramp += STRAIGHT_RAMP
+            // Vitesse visée : pleine vitesse, puis freinage avant la cible.
+            let v = speed
             if (targetDeg > 0) {
                 v = Math.min(v, STRAIGHT_MIN_SPEED + (targetDeg - progress) * STRAIGHT_DECEL)
             }
 
-            // Correcteur PI sur l'écart entre les roues (positif : la gauche est en avance).
-            const err = dL - dR
-            integral = Math.max(-STRAIGHT_I_MAX, Math.min(STRAIGHT_I_MAX, integral + err * dt))
-            let correction = straightGain * (STRAIGHT_KP * err + STRAIGHT_KI * integral)
-            correction = Math.max(-v, Math.min(v, correction))
+            // Écart entre les roues (positif : la gauche est en avance), zone morte comprise.
+            let err = dL * ratioL - dR * ratioR
+            if (err > STRAIGHT_DEADBAND) {
+                err -= STRAIGHT_DEADBAND
+            } else if (err < -STRAIGHT_DEADBAND) {
+                err += STRAIGHT_DEADBAND
+            } else {
+                err = 0
+            }
+            let correction = straightEnabled ? straightGain * STRAIGHT_KP * err : STRAIGHT_KP * err
+            correction = Math.max(-STRAIGHT_MAX_CORR, Math.min(STRAIGHT_MAX_CORR, correction))
 
-            // On ralentit seulement la roue en avance. Le reste de l'arrondi est reporté
-            // au tour suivant, car la carte n'accepte que des vitesses entières.
-            const wantL = v - Math.max(correction, 0) + restL
-            const wantR = v + Math.min(correction, 0) + restR
-            const cmdL = Math.max(0, Math.min(100, Math.round(wantL)))
-            const cmdR = Math.max(0, Math.min(100, Math.round(wantR)))
-            restL = wantL - cmdL
-            restR = wantR - cmdR
-            if (cmdL != sentL) {
+            // On ralentit seulement la roue en avance ; la carte n'accepte que des vitesses entières.
+            const cmdL = Math.max(0, Math.min(100, Math.round(v / ratioL - Math.max(correction, 0))))
+            const cmdR = Math.max(0, Math.min(100, Math.round(v / ratioR + Math.min(correction, 0))))
+            // Les petites retouches (1 %) sont espacées pour ne pas secouer les moteurs ;
+            // les vrais changements de vitesse (freinage) passent tout de suite.
+            if (cmdL != sentL && (Math.abs(cmdL - sentL) > 1 || now - changeL >= STRAIGHT_HOLD_MS)) {
                 __start(motorL, dirL, cmdL)
                 sentL = cmdL
+                changeL = now
             }
-            if (cmdR != sentR) {
+            if (cmdR != sentR && (Math.abs(cmdR - sentR) > 1 || now - changeR >= STRAIGHT_HOLD_MS)) {
                 __start(motorR, dirR, cmdR)
                 sentR = cmdR
+                changeR = now
             }
             basic.pause(STRAIGHT_PERIOD_MS)
         }
@@ -486,7 +500,7 @@ namespace nezhaV2 {
     }
 
     /**
-     * Move the robot forward or backward continuously. With straight-line control on, the two wheels are kept in step until another motor block is used.
+     * Move the robot forward or backward continuously. With straight-line control or a path correction set, the wheels are monitored until another motor block is used.
      * @param speed speed in percent, eg: 50
      * @param direction forward or backward
      */
@@ -561,7 +575,7 @@ namespace nezhaV2 {
     }
 
     /**
-     * Move the robot forward or backward by a distance, an angle, a number of turns or a time. With straight-line control on, the two wheels are kept in step.
+     * Move the robot forward or backward by a distance, an angle, a number of turns or a time. With straight-line control or a path correction set, the wheels are monitored during the move.
      * @param speed speed in percent, eg: 50
      * @param direction forward or backward
      * @param value amount to move, eg: 10
@@ -689,7 +703,7 @@ namespace nezhaV2 {
     }
 
     /**
-     * Turn straight-line control on or off. When on, the forward/backward blocks compare the two wheel encoders and slow down the wheel that is ahead.
+     * Turn straight-line control on or off (off by default). When on, the forward/backward blocks compare the two wheel encoders and slow down the wheel that is ahead.
      * @param on true to keep the wheels in step, eg: true
      */
     //% group="Application functions"
@@ -702,11 +716,30 @@ namespace nezhaV2 {
     }
 
     /**
+     * Compensate a robot that drifts to one side even though both wheels turn equally (wheel size, grip, caster). Start with 0.5 and raise it until the robot runs straight; 0 turns the correction off.
+     * @param value correction in percent, eg: 0.5
+     * @param side side to steer toward: left if the robot drifts right
+     */
+    //% group="Application functions"
+    //% weight=398
+    //% block="correct the path by %value \\% to the %side"
+    //% value.min=0 value.max=10
+    export function setStraightTrim(value: number, side: TurnSide): void {
+        cancelStraight();
+        if (value < 0) {
+            value = 0;
+        } else if (value > 10) {
+            value = 10;
+        }
+        straightTrim = side == TurnSide.Left ? value / 100 : -value / 100;
+    }
+
+    /**
      * Strength of the straight-line correction (1 = normal). Raise it if the robot still drifts, lower it if the robot wobbles.
      * @param gain correction strength, eg: 1
      */
     //% group="Application functions"
-    //% weight=398
+    //% weight=397
     //% block="set straight-line control gain to %gain"
     //% gain.min=0 gain.max=5
     //% advanced=true

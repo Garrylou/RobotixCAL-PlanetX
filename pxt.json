@@ -1,6 +1,6 @@
 {
     "name": "pxt-PlanetX",
-    "version": "1.7.4",
+    "version": "1.7.5",
     "description": "PlanetX + Nezha V2 en français – RobotixCAL (capteurs PlanetX et moteurs Nezha V2 d'ELECFREAKS)",
     "dependencies": {
         "core": "*",
